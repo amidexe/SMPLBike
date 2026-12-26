@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<APPConfiguration>
+    <ConfigVersion>4</ConfigVersion>
+    <can_baud_rate>1</can_baud_rate>
+    <app_to_use>10</app_to_use>
+    <app_pas_conf.ctrl_type>2</app_pas_conf.ctrl_type>
+    <app_pas_conf.sensor_type>0</app_pas_conf.sensor_type>
+    <app_pas_conf.current_scaling>0.9</app_pas_conf.current_scaling>
+    <app_pas_conf.pedal_rpm_start>10</app_pas_conf.pedal_rpm_start>
+    <app_pas_conf.pedal_rpm_end>120</app_pas_conf.pedal_rpm_end>
+    <app_pas_conf.invert_pedal_direction>0</app_pas_conf.invert_pedal_direction>
+    <app_pas_conf.magnets>48</app_pas_conf.magnets>
+    <app_pas_conf.use_filter>1</app_pas_conf.use_filter>
+    <app_pas_conf.ramp_time_pos>0.3</app_pas_conf.ramp_time_pos>
+    <app_pas_conf.ramp_time_neg>0.19</app_pas_conf.ramp_time_neg>
+    <app_pas_conf.update_rate_hz>500</app_pas_conf.update_rate_hz>
+</APPConfiguration>

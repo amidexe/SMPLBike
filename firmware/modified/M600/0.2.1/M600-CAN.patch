@@ -1,0 +1,49 @@
+--- a/applications/app_adc.c
++++ b/applications/app_adc.c
+@@ -354,7 +354,7 @@
+ 
+ 		case ADC_CTRL_TYPE_CURRENT_NOREV_BRAKE_ADC:
+ 		case ADC_CTRL_TYPE_CURRENT_REV_BUTTON_BRAKE_ADC:
+-			// pwr -= brake; // WORK IN PROGRESS! Commented out line to prevent activating the break with the torque signal
++			pwr -= brake;
+ 			break;
+ 
+ 		case ADC_CTRL_TYPE_CURRENT_REV_BUTTON:
+--- a/hwconf/luna/m600/hw_luna_m600.h
++++ b/hwconf/luna/m600/hw_luna_m600.h
+@@ -340,9 +340,9 @@
+ #endif
+ 
+ // Setting limits
+-#define HW_LIM_CURRENT			-150.0, 150.0 // WORK IN PROGRESS! Original line is "#define HW_LIM_CURRENT			-100.0, 100.0"
+-#define HW_LIM_CURRENT_IN		-100.0, 100.0 // WORK IN PROGRESS! Original line is "#define HW_LIM_CURRENT_IN		-60.0, 60.0"
+-#define HW_LIM_CURRENT_ABS		0.0, 230.0 // WORK IN PROGRESS! Original line is "#define HW_LIM_CURRENT_ABS		0.0, 200.0"
++#define HW_LIM_CURRENT -100.0, 100.0
++#define HW_LIM_CURRENT_IN -50.0, 50.0
++#define HW_LIM_CURRENT_ABS 0.0, 200.0
+ #define HW_LIM_VIN				6.0, 86.0
+ #define HW_LIM_ERPM				-200e3, 200e3
+ #define HW_LIM_DUTY_MIN			0.0, 0.1
+--- a/hwconf/luna/m600/hw_luna_m600_core.c
++++ b/hwconf/luna/m600/hw_luna_m600_core.c
+@@ -408,18 +408,8 @@
+ }
+ 
+ float hw_get_PAS_torque(void) {
+-    static float smoothed_torque = 0.0f; // WORK IN PROGRESS! Asymmetric decay code start. Original line is "return luna_canbus_get_PAS_torque()"
+-
+-    float raw_torque = (app_adc_get_voltage2() - 0.80f) * 1.33f; // 0.80 is torque sensor voltage at 0 torque (slightly higher). 1.33 is scaling ratio to scale the torque sensor voltage in between 0 and 1
+-    if (raw_torque < 0) raw_torque = 0;
+-
+-    if (raw_torque > smoothed_torque) {
+-        smoothed_torque += 1.0f * (raw_torque - smoothed_torque); // Ramping coefficient is here (closer to 1 fasted response)
+-    } else {
+-        smoothed_torque += 0.01f * (raw_torque - smoothed_torque); // Decay coefficient is here (closed to 0 longer the torque decay process)
+-    }
+-    return smoothed_torque;
+-} // WORK IN PROGRESS! Asymmetric decay code end.
++	return luna_canbus_get_PAS_torque();
++}
+ 
+ uint32_t hw_calibrate_torque_sensor(void) {
+ 	eeprom_var sensor_offset;

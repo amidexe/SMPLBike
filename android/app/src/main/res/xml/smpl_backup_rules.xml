@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="cloud-journal-v1.gzpack" />
+        <!-- Legacy backups from 0.9.102 restore the SQLite database and settings directly. -->
+        <include domain="database" path="workouts.db" />
+        <include domain="file" path="portable-settings-v1.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="workouts.db" />
+        <include domain="file" path="portable-settings-v1.json" />
+    </device-transfer>
+</data-extraction-rules>

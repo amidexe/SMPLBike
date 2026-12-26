@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MCConfiguration>
+    <l_current_max>50</l_current_max>
+    <l_current_min>-20</l_current_min>
+    <l_in_current_max>25</l_in_current_max>
+    <l_in_current_min>0</l_in_current_min>
+    <l_battery_cut_start>34</l_battery_cut_start>
+    <l_battery_cut_end>31</l_battery_cut_end>
+    <si_battery_type>0</si_battery_type>
+    <si_battery_cells>10</si_battery_cells>
+</MCConfiguration>

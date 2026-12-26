@@ -1,0 +1,14 @@
+<resources>
+    <string-array name="bike_suggestions">
+        <item>Cricket</item>
+        <item>Flash</item>
+        <item>Glide</item>
+        <item>Summit</item>
+        <item>Dusk</item>
+        <item>Orion</item>
+        <item>Comet</item>
+        <item>Cedar</item>
+        <item>Dawn</item>
+        <item>Frost</item>
+    </string-array>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string-array name="bike_suggestions">
+        <item>Сверчок</item>
+        <item>Блик</item>
+        <item>Накат</item>
+        <item>Тягун</item>
+        <item>Сумрак</item>
+        <item>Орион</item>
+        <item>Волчок</item>
+        <item>Кедр</item>
+        <item>Просвет</item>
+        <item>Иней</item>
+    </string-array>
+</resources>

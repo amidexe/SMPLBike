@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="88dp"
+    android:viewportWidth="120" android:viewportHeight="88">
+    <path android:pathData="@string/smpl_orbita_ring_path" android:strokeColor="@color/smpl_orbita_dark_ink" android:strokeWidth="7" />
+    <path android:pathData="@string/smpl_orbita_dot_path" android:fillColor="@color/smpl_orbita_dark_blue" />
+    <path android:pathData="@string/smpl_orbita_diamond_path" android:fillColor="@color/smpl_orbita_dark_red" />
+    <path android:pathData="@string/smpl_orbita_tick_path" android:fillColor="@color/smpl_orbita_dark_ink" />
+</vector>

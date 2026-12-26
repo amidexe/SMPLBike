@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Center the mark in the adaptive icon safe area. -->
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="16.8" android:translateY="26.72">
+        <path android:pathData="@string/smpl_orbita_ring_path" android:strokeColor="@color/smpl_orbita_dark_ink" android:strokeWidth="7" />
+        <path android:pathData="@string/smpl_orbita_dot_path" android:fillColor="@color/smpl_orbita_dark_blue" />
+        <path android:pathData="@string/smpl_orbita_diamond_path" android:fillColor="@color/smpl_orbita_dark_red" />
+        <path android:pathData="@string/smpl_orbita_tick_path" android:fillColor="@color/smpl_orbita_dark_ink" />
+    </group>
+</vector>

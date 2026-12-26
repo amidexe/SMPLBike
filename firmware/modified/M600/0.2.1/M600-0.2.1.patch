@@ -1,0 +1,243 @@
+--- a/applications/app.h
++++ b/applications/app.h
+@@ -82,6 +82,9 @@
+ float app_pas_get_current_target_rel(void);
+ float app_pas_get_pedal_rpm(void);
+ void app_pas_set_current_sub_scaling(float current_sub_scaling);
++void app_pas_training_release(void);
++uint8_t app_pas_training_update(uint8_t operation, uint8_t percent, uint16_t epoch,
++		bool *enabled, uint16_t *current_epoch);
+ 
+ // Custom apps
+ void app_custom_start(void);
+--- a/applications/app_pas.c
++++ b/applications/app_pas.c
+@@ -28,6 +28,7 @@
+ #include "mc_interface.h"
+ #include "timeout.h"
+ #include "utils_math.h"
++#include "utils.h"
+ #include "comm_can.h"
+ #include "hw.h"
+ #include <math.h>
+@@ -47,6 +48,55 @@
+ // Private variables
+ static volatile pas_config config;
+ static volatile float sub_scaling = 1.0;
++
++#if defined(M600_Rev5) && defined(HW_HAS_LUNA_CANBUS_DISPLAY)
++static uint8_t training_percent = 100;
++static systime_t training_set_at;
++static uint16_t training_epoch;
++static bool training_enabled;
++
++void app_pas_training_release(void) {
++	utils_sys_lock_cnt();
++	training_enabled = false;
++	training_percent = 100;
++	training_epoch++;
++	utils_sys_unlock_cnt();
++}
++
++// Only an explicit start with the current epoch can acquire control. Delayed
++// requests cannot renew an expired session or one ended by the display.
++uint8_t app_pas_training_update(uint8_t operation, uint8_t percent, uint16_t epoch,
++		bool *enabled, uint16_t *current_epoch) {
++	utils_sys_lock_cnt();
++	const systime_t now = chVTGetSystemTimeX();
++	if (training_enabled && (systime_t)(now - training_set_at) >= MS2ST(3000)) {
++		training_enabled = false;
++		training_percent = 100;
++		training_epoch++;
++	}
++	if (epoch == training_epoch) {
++		if (operation == 3 && training_enabled) {
++			training_enabled = false;
++			training_percent = 100;
++			training_epoch++;
++		} else if (percent <= 100 && ((operation == 1 && !training_enabled) ||
++				(operation == 2 && training_enabled))) {
++			training_enabled = true;
++			training_percent = percent;
++			training_set_at = now;
++		}
++	}
++	if (enabled) {
++		*enabled = training_enabled;
++	}
++	if (current_epoch) {
++		*current_epoch = training_epoch;
++	}
++	const uint8_t actual = training_percent;
++	utils_sys_unlock_cnt();
++	return actual;
++}
++#endif
+ static volatile float output_current_rel = 0.0;
+ static volatile float ms_without_power = 0.0;
+ static volatile float max_pulse_period = 0.0;
+@@ -68,6 +118,10 @@
+ 	config = *conf;
+ 	ms_without_power = 0.0;
+ 	output_current_rel = 0.0;
++
++#if defined(M600_Rev5) && defined(HW_HAS_LUNA_CANBUS_DISPLAY)
++	app_pas_training_release();
++#endif
+ 
+ 	// a period longer than this should immediately reduce power to zero
+ 	max_pulse_period = 1.0 / ((config.pedal_rpm_start / 60.0) * config.magnets) * 1.2;
+@@ -275,6 +329,13 @@
+ 				break;
+ 		}
+ 
++#if defined(M600_Rev5) && defined(HW_HAS_LUNA_CANBUS_DISPLAY)
++		const uint8_t gain = app_pas_training_update(0, 100, 0, 0, 0);
++		if (gain < 100) {
++			output *= (float)gain / 100.0f;
++		}
++#endif
++
+ 		// Apply ramping
+ 		static systime_t last_time = 0;
+ 		static float output_ramp = 0.0;
+--- a/comm/commands.c
++++ b/comm/commands.c
+@@ -28,6 +28,9 @@
+ #include "buffer.h"
+ #include "terminal.h"
+ #include "hw.h"
++#if defined(M600_Rev5) && defined(HW_HAS_LUNA_CANBUS_DISPLAY)
++#include "hwconf/luna/m600/luna_m600_display.h"
++#endif
+ #include "mcpwm.h"
+ #include "mcpwm_foc.h"
+ #include "app.h"
+@@ -776,6 +779,32 @@
+ 		break;
+ 
+ 	case COMM_CUSTOM_HW_DATA:
++#if defined(M600_Rev5) && defined(HW_HAS_LUNA_CANBUS_DISPLAY)
++        if ((len == 4 || (len == 8 && data[4] >= 1U && data[4] <= 3U && data[5] <= 100U))
++                && memcmp(data, "VAP\002", 4) == 0) {
++            bool enabled;
++            uint16_t actual_epoch;
++            unsigned char reply[9] = {COMM_CUSTOM_HW_DATA, 'V', 'A', 'P', 2};
++            const uint16_t epoch = len == 8 ? (uint16_t)((uint16_t)data[6] << 8 | data[7]) : 0;
++            reply[5] = app_pas_training_update(len == 8 ? data[4] : 0U,
++                    len == 8 ? data[5] : 100U, epoch, &enabled, &actual_epoch);
++            reply[6] = enabled;
++            int32_t offset = 7;
++            buffer_append_uint16(reply, actual_epoch, &offset);
++            reply_func(reply, offset);
++            break;
++        }
++        if (len == 4 && memcmp(data, "VAP\001", 4) == 0) {
++            uint16_t torque, cadence;
++            unsigned char reply[10] = {COMM_CUSTOM_HW_DATA, 'V', 'A', 'P', 1};
++            reply[5] = luna_smpl_pedals(&torque, &cadence);
++            int32_t offset = 6;
++            buffer_append_uint16(reply, torque, &offset);
++            buffer_append_uint16(reply, cadence, &offset);
++            reply_func(reply, offset);
++            break;
++        }
++#endif
+ 		if (hwdata_func) {
+ 			hwdata_func(data, len);
+ 		}
+--- a/hwconf/luna/m600/hw_luna_m600.h
++++ b/hwconf/luna/m600/hw_luna_m600.h
+@@ -21,7 +21,11 @@
+ #ifndef HW_LUNA_M600_H_
+ #define HW_LUNA_M600_H_
+ 
+-#define FW_NAME					"2025.09.02"
++#ifdef M600_Rev5
++#define FW_NAME "SMPL M600 0.2.1"
++#else
++#define FW_NAME "2025.09.02"
++#endif
+ 
+ #ifdef M600_60V_BATTERY
+ #include "mcconf_luna_m600_60V.h"
+--- a/hwconf/luna/m600/luna_m600_display.c
++++ b/hwconf/luna/m600/luna_m600_display.c
+@@ -156,6 +156,23 @@
+ 	}
+ }
+ 
++#ifdef M600_Rev5
++static uint16_t vap_torque;
++static uint8_t vap_cadence;
++static systime_t vap_sensor_time;
++static bool vap_sensor_seen;
++
++uint8_t luna_smpl_pedals(uint16_t *torque, uint16_t *cadence_centi_rpm) {
++    utils_sys_lock_cnt();
++    const bool fresh = vap_sensor_seen &&
++            (systime_t)(chVTGetSystemTimeX() - vap_sensor_time) <= MS2ST(500);
++    *torque = fresh ? vap_torque : 0;
++    *cadence_centi_rpm = fresh ? (uint16_t)vap_cadence * 100U : 0;
++    utils_sys_unlock_cnt();
++    return fresh ? 1U : 0U;
++}
++#endif
++
+ /**
+  * Get torque applied to the crank arms
+  *
+@@ -299,6 +316,11 @@
+ 	float current_scale;
+     volatile mc_configuration *mcconf = (volatile mc_configuration*) mc_interface_get_configuration();
+ 
++#ifdef M600_Rev5
++	if (luna_settings.assist_code != assist_code) {
++		app_pas_training_release();
++	}
++#endif
+ 	luna_settings.assist_code = assist_code;
+ 
+ 	switch (assist_code) {
+@@ -360,6 +382,13 @@
+ 		float uptime = (float)chVTGetSystemTimeX() / (float)CH_CFG_ST_FREQUENCY;
+ 		if(delay_between_torque_sensor_message > 500 && uptime > 3.0){
+ 			delay_between_torque_sensor_message = 0;
++#ifdef M600_Rev5
++            utils_sys_lock_cnt();
++            if ((systime_t)(chVTGetSystemTimeX() - vap_sensor_time) > MS2ST(500)) {
++                vap_sensor_seen = false;
++            }
++            utils_sys_unlock_cnt();
++#endif
+ 			//luna_settings.error_code = LUNA_ERROR_TORQUE_SENSOR;
+ 		}
+ 	}
+@@ -634,6 +663,15 @@
+ 				uint16_t torque_sensor_output = (((uint16_t)data[1] << 8 ) & 0xff00) | ((uint16_t)data[0]&0x00ff);
+ 
+ 				luna_settings.torque_sensor_output = torque_sensor_output;
++#ifdef M600_Rev5
++                utils_sys_lock_cnt();
++                vap_torque = torque_sensor_output;
++                vap_cadence = data[2];
++                vap_sensor_time = chVTGetSystemTimeX();
++                vap_sensor_seen = true;
++                utils_sys_unlock_cnt();
++#endif
++
+ 
+ 				float normalized_torque_sensor_output = utils_map((float)torque_sensor_output, (float)luna_settings.torque_sensor_lower_range, (float)luna_settings.torque_sensor_upper_range, 0.0, 1.0);
+ 				utils_truncate_number(&normalized_torque_sensor_output, 0.0, 1.0);
+--- a/hwconf/luna/m600/luna_m600_display.h
++++ b/hwconf/luna/m600/luna_m600_display.h
+@@ -24,6 +24,9 @@
+ 
+ void luna_canbus_start(void);
+ float luna_canbus_get_PAS_torque(void);
++#ifdef M600_Rev5
++uint8_t luna_smpl_pedals(uint16_t *torque, uint16_t *cadence_centi_rpm);
++#endif
+ float get_encoder_error(void);
+ float get_torque_sensor_deadband(void);
+ int32_t get_torque_sensor_output(void);

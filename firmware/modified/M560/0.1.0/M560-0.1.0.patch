@@ -1,0 +1,109 @@
+--- a/comm/commands.c
++++ b/comm/commands.c
+@@ -776,6 +776,25 @@
+ 		break;
+ 
+ 	case COMM_CUSTOM_HW_DATA:
++#if defined(M600_Rev5) && !defined(M600_60V_BATTERY)
++		// Read-only SMPL Bike extension for the Simple analogue M560 board.
++		// VAP 1 bit 7 denotes ADC2 millivolts. Never send these as CAN counts.
++		if (len == 4 && memcmp(data, "VAP\001", 4) == 0) {
++			uint8_t reply[10] = {COMM_CUSTOM_HW_DATA, 'V', 'A', 'P', 1, 0x80};
++			if (app_get_configuration()->app_to_use == APP_ADC_PAS && app_pas_is_running()) {
++				const float volts = app_adc_get_voltage2();
++				const float rpm = app_pas_get_pedal_rpm();
++				if (volts >= 0.0f && volts <= (float)V_REG && rpm >= -250.0f && rpm <= 250.0f) {
++					int32_t offset = 6;
++					reply[5] |= 1U;
++					buffer_append_uint16(reply, (uint16_t)(volts * 1000.0f + 0.5f), &offset);
++					buffer_append_int16(reply, (int16_t)(rpm * 100.0f + (rpm < 0.0f ? -0.5f : 0.5f)), &offset);
++				}
++			}
++			reply_func(reply, sizeof(reply));
++			break;
++		}
++#endif
+ 		if (hwdata_func) {
+ 			hwdata_func(data, len);
+ 		}
+--- a/hwconf/luna/m600/hw_luna_m600.h
++++ b/hwconf/luna/m600/hw_luna_m600.h
+@@ -21,7 +21,11 @@
+ #ifndef HW_LUNA_M600_H_
+ #define HW_LUNA_M600_H_
+ 
++#if defined(M600_Rev5) && !defined(M600_60V_BATTERY)
++#define FW_NAME "SMPL M560 0.1.0"
++#else
+ #define FW_NAME					"2025.09.02"
++#endif
+ 
+ #ifdef M600_60V_BATTERY
+ #include "mcconf_luna_m600_60V.h"
+@@ -46,7 +50,7 @@
+ #ifdef M600_60V_BATTERY
+ #define HW_NAME					"LUNA_M600_V2_Rev5_60V"
+ #else
+-#define HW_NAME					"LUNA_M600_V2_Rev5"
++#define HW_NAME					"SMPL_M560_Rev5"
+ #endif
+ #define HW_HAS_3_SHUNTS
+ #define HW_HAS_PHASE_FILTERS
+--- a/hwconf/luna/m600/mcconf_luna_m600_48V.h
++++ b/hwconf/luna/m600/mcconf_luna_m600_48V.h
+@@ -175,7 +175,11 @@
+ #define MCCONF_FOC_ENCODER_OFFSET 400
+ 
+ // Encoder Ratio
++#ifdef M600_Rev5
++#define MCCONF_FOC_ENCODER_RATIO 5
++#else
+ #define MCCONF_FOC_ENCODER_RATIO 4
++#endif
+ 
+ // Sensor Mode
+ #define MCCONF_FOC_SENSOR_MODE 1
+@@ -523,19 +527,31 @@
+ #define MCCONF_M_DC_F_SW 25000
+ 
+ // Beta Value for Motor Thermistor
++#ifdef M600_Rev5
++#define MCCONF_M_NTC_MOTOR_BETA 3950
++#else
+ #define MCCONF_M_NTC_MOTOR_BETA 3380
++#endif
+ 
+ // Auxiliary Output Mode
+ #define MCCONF_M_OUT_AUX_MODE 0
+ 
+ // Motor Temperature Sensor Type
++#ifdef M600_Rev5
++#define MCCONF_M_MOTOR_TEMP_SENS_TYPE TEMP_SENSOR_NTCX
++#else
+ #define MCCONF_M_MOTOR_TEMP_SENS_TYPE 1
++#endif
+ 
+ // Coefficient for PTC Motor Thermistor
+ #define MCCONF_M_PTC_MOTOR_COEFF 0.25
+ 
+ // Custom NTC/PTC Resistance
++#ifdef M600_Rev5
++#define MCCONF_M_NTCX_PTCX_RES 20000
++#else
+ #define MCCONF_M_NTCX_PTCX_RES 10000
++#endif
+ 
+ // Custom NTC/PTC Base Temperature
+ #define MCCONF_M_NTCX_PTCX_BASE_TEMP 25
+@@ -547,7 +563,11 @@
+ #define MCCONF_M_BATT_FILTER_CONST 70
+ 
+ // Motor Poles
++#ifdef M600_Rev5
++#define MCCONF_SI_MOTOR_POLES 10
++#else
+ #define MCCONF_SI_MOTOR_POLES 8
++#endif
+ 
+ // Gear Ratio
+ #define MCCONF_SI_GEAR_RATIO 7

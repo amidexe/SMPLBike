@@ -1,0 +1,8 @@
+* -text
+*.bin binary
+*.apk binary
+*.png binary
+*.zip binary
+*.jar binary
+*.mp3 binary
+*.ttf binary

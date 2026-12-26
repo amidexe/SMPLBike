@@ -1,0 +1,10 @@
+<resources>
+    <color name="smpl_orbita_light_ink">#1C1D1A</color>
+    <color name="smpl_orbita_light_red">#C73329</color>
+    <color name="smpl_orbita_light_blue">#254D90</color>
+    <color name="smpl_orbita_dark_ink">#F6F4ED</color>
+    <color name="smpl_orbita_dark_red">#F06A57</color>
+    <color name="smpl_orbita_dark_blue">#6E9FF8</color>
+
+    <color name="smpl_bike_icon_background">#000000</color>
+</resources>

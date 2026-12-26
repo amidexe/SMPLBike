@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MCConfiguration>
+    <m_motor_temp_sens_type>5</m_motor_temp_sens_type>
+    <m_ntc_motor_beta>3950</m_ntc_motor_beta>
+    <m_ntcx_ptcx_res>10000</m_ntcx_ptcx_res>
+    <m_ntcx_ptcx_temp_base>25</m_ntcx_ptcx_temp_base>
+</MCConfiguration>

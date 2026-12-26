@@ -1,0 +1,46 @@
+diff --git a/main.c b/main.c
+index f500afe..274b8e5 100644
+--- a/main.c
++++ b/main.c
+@@ -35,6 +35,8 @@
+ #define BOOTLOADER_BASE			11
+ #define APP_BASE				0
+ #define APP_SECTORS				8
++#define EEPROM_FIRST_SECTOR		1
++#define EEPROM_END_SECTOR		3
+ #define NEW_APP_BASE			8
+ #define NEW_APP_SECTORS			3
+ #define NEW_APP_MAX_SIZE		(3 * (1 << 17))
+@@ -146,6 +148,9 @@ static int16_t erase_app(uint32_t new_app_size) {
+ 
+ 	for (int i = 0;i < APP_SECTORS;i++) {
+ 		if (new_app_size > flash_addr[APP_BASE + i]) {
++			if (APP_BASE + i >= EEPROM_FIRST_SECTOR && APP_BASE + i < EEPROM_END_SECTOR) {
++				continue;
++			}
+ 			int16_t res = FLASH_EraseSector(flash_sector[APP_BASE + i], ERASE_VOLTAGE_RANGE);
+ 			if (res != FLASH_COMPLETE) {
+ 				return res;
+@@ -163,6 +168,9 @@ static int16_t erase_app_all(void) {
+ 	FLASH_ClearFlag(FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR |
+ 			FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
+ 	for (int i = 0;i < APP_SECTORS;i++) {
++		if (APP_BASE + i >= EEPROM_FIRST_SECTOR && APP_BASE + i < EEPROM_END_SECTOR) {
++			continue;
++		}
+ 		int16_t res = FLASH_EraseSector(flash_sector[APP_BASE + i], ERASE_VOLTAGE_RANGE);
+ 		if (res != FLASH_COMPLETE) {
+ 			return res;
+@@ -177,7 +185,11 @@ static int16_t write_app_data(uint32_t offset, uint8_t *data, uint32_t len) {
+ 			FLASH_FLAG_PGPERR | FLASH_FLAG_PGSERR);
+ 
+ 	for (uint32_t i = 0;i < len;i++) {
+-		int16_t res = FLASH_ProgramByte(flash_addr[APP_BASE] + offset + i, data[i]);
++		uint32_t address = flash_addr[APP_BASE] + offset + i;
++		if (address >= flash_addr[EEPROM_FIRST_SECTOR] && address < flash_addr[EEPROM_END_SECTOR]) {
++			continue;
++		}
++		int16_t res = FLASH_ProgramByte(address, data[i]);
+ 		if (res != FLASH_COMPLETE) {
+ 			return res;
+ 		}
